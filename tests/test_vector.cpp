@@ -1,5 +1,9 @@
+#include <cstddef>
+#include <random>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 #include "TVector.h"
 
@@ -221,4 +225,247 @@ TEST(TVector, can_write_vector)
   sstr << v;
 
   EXPECT_EQ("1 2 3 4 5 ", sstr.str());
+}
+// жесткие стресс тесты
+
+TEST(TVector, hard_random_ops_match_std_vector)
+{
+  TVector<int> v;
+  std::vector<int> ref;
+  std::mt19937 rng(2024);
+
+  for (int step = 0; step < 200000; step++) {
+    int op = rng() % 100;
+
+    if (op < 35) {                                  // push_back
+      v.push_back(step);
+      ref.push_back(step);
+    } else if (op < 50) {                           // pop_back
+      v.pop_back();
+      if (!ref.empty()) {
+        ref.pop_back();
+      }
+    } else if (op < 70) {                           // insert в случайную позицию
+      size_t idx = rng() % (ref.size() + 1);
+      v.insert(idx, step);
+      ref.insert(ref.begin() + static_cast<std::ptrdiff_t>(idx), step);
+    } else if (op < 90) {                           // erase из случайной позиции
+      if (!ref.empty()) {
+        size_t idx = rng() % ref.size();
+        v.erase(idx);
+        ref.erase(ref.begin() + static_cast<std::ptrdiff_t>(idx));
+      }
+    } else {                                        // чтение через at()
+      if (!ref.empty()) {
+        size_t idx = rng() % ref.size();
+        ASSERT_EQ(ref[idx], v.at(idx)) << "step " << step;
+      }
+    }
+
+    if (step % 5000 == 4999) {                      // периодически clear, потом снова используем вектор
+      v.clear();
+      ref.clear();
+    }
+
+    ASSERT_EQ(ref.size(), v.size()) << "step " << step;
+    ASSERT_EQ(ref.empty(), v.empty()) << "step " << step;
+    if (!ref.empty()) {
+      ASSERT_EQ(ref.front(), v.front()) << "step " << step;
+      ASSERT_EQ(ref.back(), v.back()) << "step " << step;
+    }
+    if (step % 97 == 0) {                           // полное сравнение содержимого
+      for (size_t i = 0; i < ref.size(); i++) {
+        ASSERT_EQ(ref[i], v[i]) << "step " << step << " index " << i;
+      }
+    }
+  }
+}
+
+TEST(TVector, hard_push_back_million_values)
+{
+  TVector<int> v;
+  for (int i = 0; i < 1000000; i++) {
+    v.push_back(i);
+  }
+
+  ASSERT_EQ(1000000u, v.size());
+  ASSERT_GE(v.getCapacity(), v.size());
+  ASSERT_EQ(999999, v.back());
+  for (int i = 0; i < 1000000; i++) {
+    ASSERT_EQ(i, v[i]) << "index " << i;
+  }
+}
+
+TEST(TVector, hard_capacity_is_power_of_two_and_not_less_than_size)
+{
+  TVector<int> v;
+  for (int i = 0; i < 5000; i++) {
+    v.push_back(i);
+    size_t cap = v.getCapacity();
+    ASSERT_GE(cap, v.size()) << "i " << i;
+    ASSERT_EQ(0u, cap & (cap - 1)) << "capacity " << cap;
+  }
+}
+
+TEST(TVector, hard_insert_at_front_10000_times)
+{
+  TVector<int> v;
+  for (int i = 0; i < 10000; i++) {
+    v.insert(0, i);
+  }
+
+  ASSERT_EQ(10000u, v.size());
+  for (int i = 0; i < 10000; i++) {
+    ASSERT_EQ(9999 - i, v[i]) << "index " << i;
+  }
+}
+
+TEST(TVector, hard_erase_from_front_until_empty)
+{
+  TVector<int> v;
+  for (int i = 0; i < 10000; i++) {
+    v.push_back(i);
+  }
+
+  for (size_t i = 0; i < 10000; i++) {
+    ASSERT_EQ(static_cast<int>(i), v.front()) << "i " << i;
+    v.erase(0);
+    ASSERT_EQ(10000 - i - 1, v.size()) << "i " << i;
+  }
+  ASSERT_TRUE(v.empty());
+  ASSERT_THROW(v.front(), std::out_of_range);
+}
+
+TEST(TVector, hard_copy_chain_is_deep)
+{
+  TVector<std::string> v;
+  for (int i = 0; i < 100; i++) {
+    v.push_back("item" + std::to_string(i));
+  }
+
+  TVector<std::string> prev = v;
+  for (int round = 0; round < 500; round++) {
+    TVector<std::string> next = prev;           // копия копии
+    next[round % 100] = "changed" + std::to_string(round);
+    prev = next;                                // присваивание
+  }
+
+  for (size_t i = 0; i < 100; i++) {
+    ASSERT_EQ("item" + std::to_string(i), v[i]) << "index " << i;
+    ASSERT_EQ("changed" + std::to_string(400 + i), prev[i]) << "index " << i;
+  }
+}
+
+TEST(TVector, hard_assignment_of_random_sized_vectors)
+{
+  std::mt19937 rng(5);
+  TVector<int> a;
+
+  for (int round = 0; round < 2000; round++) {
+    size_t n = rng() % 500;
+    TVector<int> b(n, round);
+
+    a = b;
+    ASSERT_EQ(b.size(), a.size()) << "round " << round;
+    for (size_t i = 0; i < n; i++) {
+      ASSERT_EQ(round, a[i]) << "round " << round;
+    }
+
+    a = a;                                      // самоприсваивание
+    ASSERT_EQ(n, a.size()) << "round " << round;
+
+    if (n > 0) {
+      a[0] = -1;                                // меняем копию, оригинал не должен измениться
+      ASSERT_EQ(round, b[0]) << "round " << round;
+    }
+  }
+}
+
+TEST(TVector, hard_clear_and_reuse_many_times)
+{
+  TVector<int> v;
+  for (int round = 0; round < 3000; round++) {
+    size_t cnt = round % 200;
+    for (size_t i = 0; i < cnt; i++) {
+      v.push_back(round);
+    }
+    ASSERT_EQ(cnt, v.size()) << "round " << round;
+
+    v.clear();
+    ASSERT_TRUE(v.empty()) << "round " << round;
+    ASSERT_EQ(1u, v.getCapacity()) << "round " << round;
+
+    v.push_back(-round);
+    ASSERT_EQ(1u, v.size()) << "round " << round;
+    ASSERT_EQ(-round, v[0]) << "round " << round;
+    v.clear();
+  }
+}
+
+TEST(TVector, hard_out_of_range_operations_throw_and_keep_data)
+{
+  TVector<int> v;
+  for (int i = 0; i < 10; i++) {
+    v.push_back(i);
+  }
+
+  for (int i = 0; i < 1000; i++) {
+    ASSERT_THROW(v.at(10), std::out_of_range);
+    ASSERT_THROW(v.at(static_cast<size_t>(-1)), std::out_of_range);
+    ASSERT_THROW(v.erase(10), std::out_of_range);
+    ASSERT_THROW(v.erase(static_cast<size_t>(-1)), std::out_of_range);
+    ASSERT_THROW(v.insert(11, 5), std::out_of_range);
+  }
+
+  ASSERT_EQ(10u, v.size());
+  for (int i = 0; i < 10; i++) {
+    ASSERT_EQ(i, v[i]) << "index " << i;
+  }
+}
+
+TEST(TVector, hard_pop_back_on_empty_many_times_does_nothing)
+{
+  TVector<int> v;
+  for (int i = 0; i < 1000; i++) {
+    v.pop_back();
+    ASSERT_EQ(0u, v.size());
+    ASSERT_TRUE(v.empty());
+  }
+
+  v.push_back(7);
+  EXPECT_EQ(1u, v.size());
+  EXPECT_EQ(7, v.back());
+}
+
+TEST(TVector, hard_big_fill_constructor)
+{
+  TVector<int> v(1000000, 7);
+
+  ASSERT_EQ(1000000u, v.size());
+  ASSERT_GE(v.getCapacity(), v.size());
+  long long sum = 0;
+  for (size_t i = 0; i < v.size(); i++) {
+    sum += v[i];
+  }
+  EXPECT_EQ(7000000LL, sum);
+}
+
+TEST(TVector, hard_read_and_write_10000_numbers)
+{
+  std::string line;
+  for (int i = 0; i < 10000; i++) {
+    line += std::to_string(i) + " ";
+  }
+
+  std::stringstream in(line + "\n");
+  TVector<int> v;
+  in >> v;
+
+  ASSERT_EQ(10000u, v.size());
+  EXPECT_EQ(0, v[0]);
+  EXPECT_EQ(9999, v[9999]);
+
+  std::stringstream out;
+  out << v;
+  EXPECT_EQ(line, out.str());
 }
