@@ -1,7 +1,8 @@
 add_library(ds INTERFACE
+        TForwardList.h
+        TList.h
         TMinStack.h
-        ../tests/test_vector.cpp
-        ../tests/test_stack.cpp
-        ../tests/test_queue.cpp
-        ../tests/test_minstack.cpp)
+        TQueue.h
+        TStack.h
+        TVector.h)
 target_include_directories(ds INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
