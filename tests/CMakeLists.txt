@@ -14,6 +14,7 @@ add_executable(ds_tests
         test_stack.cpp
         test_queue.cpp
         test_minstack.cpp
+        test_reverse_block.cpp
 )
 target_link_libraries(ds_tests PRIVATE ds GTest::gtest_main)
 
