@@ -9,7 +9,7 @@
 // Задача 7: перевернуть k узлов, начиная с позиции pos (нумерация с 1), за один проход.
 template <typename T>
 void reverseBlock(TForwardList<T>& list, size_t pos, size_t k) {
-    if (pos == 0) throw std::out_of_range("позиция должна начинаться с 1");
+    if (pos == 0) throw std::out_of_range("The starting position must be at least 1.");
     if (k < 2) return;                      // блок из 0 или 1 узла не меняем
 
     list.push_front(T());                   // временный узел перед головой
@@ -17,10 +17,10 @@ void reverseBlock(TForwardList<T>& list, size_t pos, size_t k) {
         // prev — узел перед блоком
         auto prev = list.begin();
         for (size_t i = 1; i < pos; i++) {
-            if (prev == list.end()) throw std::out_of_range("блок начинается за концом списка");
+            if (prev == list.end()) throw std::out_of_range("The block starts beyond the end of the list.");
             ++prev;
         }
-        if (prev == list.end()) throw std::out_of_range("блок начинается за концом списка");
+        if (prev == list.end()) throw std::out_of_range("The block starts beyond the end of the list.");
 
         // first — первый узел блока
         auto first = prev;
@@ -29,9 +29,9 @@ void reverseBlock(TForwardList<T>& list, size_t pos, size_t k) {
         // переносим каждый следующий узел сразу после prev
         for (size_t i = 1; i < k; i++) {
             auto next = first;
-            if (next == list.end()) throw std::out_of_range("блок выходит за конец списка");
+            if (next == list.end()) throw std::out_of_range("The block extends beyond the end of the list.");
             ++next;
-            if (next == list.end()) throw std::out_of_range("блок выходит за конец списка");
+            if (next == list.end()) throw std::out_of_range("The block extends beyond the end of the list.");
             T value = *next;
             list.erase_after(first);
             list.insert_after(prev, value);
@@ -50,7 +50,7 @@ void reverseBlock(TForwardList<T>& list, size_t pos, size_t k) {
 //   2 4
 // результат: 1 5 4 3 2 6 7
 int main() {
-    std::cout << "Введите элементы списка через пробел:\n";
+    std::cout << "Enter the list elements separated by spaces:\n";
     std::string line;
     std::getline(std::cin, line);
 
@@ -62,7 +62,7 @@ int main() {
     }
 
     if (values.empty()) {
-        std::cout << "Список пуст, переворачивать нечего\n";
+        std::cout << "The list is empty. There is nothing to reverse.\n";
         return 0;
     }
 
@@ -71,21 +71,21 @@ int main() {
         list.push_front(*it);
     }
 
-    std::cout << "Введите позицию начала блока и его длину:\n";
+    std::cout << "Enter the starting position (1-based) and block length:\n";
     size_t pos, k;
     if (!(std::cin >> pos >> k)) {
-        std::cout << "Нужно ввести два целых числа\n";
+        std::cout << "Please enter two integers.\n";
         return 1;
     }
 
     try {
         reverseBlock(list, pos, k);
     } catch (const std::exception& e) {
-        std::cout << "Ошибка: " << e.what() << "\n";
+        std::cout << "Error: " << e.what() << "\n";
         return 1;
     }
 
-    std::cout << "Результат: " << list << "\n";
+    std::cout << "Result: " << list << "\n";
     return 0;
 }
 #endif
