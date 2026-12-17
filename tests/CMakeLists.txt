@@ -15,7 +15,10 @@ add_executable(ds_tests
         test_queue.cpp
         test_minstack.cpp
         test_reverse_block.cpp
+        test_list.cpp
+        test_forward_list.cpp
 )
+
 target_link_libraries(ds_tests PRIVATE ds GTest::gtest_main)
 
 include(GoogleTest)
