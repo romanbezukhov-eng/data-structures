@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <vector>
 #include <gtest/gtest.h>
-#include "TList.h"
+#include "../include/TList.h"
 
 namespace {
 
@@ -472,4 +472,17 @@ TEST(TList, stress_test_copy_of_big_list)
   EXPECT_EQ(20000u, copy.size());
   EXPECT_EQ(19999, copy.back());
   EXPECT_EQ(19999, toVectorBackward(copy).front());
+}
+
+TEST(TList, no_memory_leaks)
+{
+  auto ptr = std::make_shared<int>(42); //std::shared_ptr автоматически подсчитывает количество владельцев объекта.
+
+  {
+    TList<std::shared_ptr<int>> list;
+    for (int i = 0; i < 1000; i++)
+      list.push_back(ptr);
+  }
+
+  EXPECT_EQ(1, ptr.use_count());
 }
